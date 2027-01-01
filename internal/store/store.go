@@ -4238,10 +4238,12 @@ func (s *Store) endSessionOperation(id, summary string) func(*sql.Tx) error {
 
 // endSessionSummaryOperation also accepts a nullable persisted value so finalization
 // can preserve the legacy summary column exactly, including an empty string.
+// NULL means the caller has no summary and keeps the stored one: a session that
+// was ended with a summary can be ended again without one.
 func (s *Store) endSessionSummaryOperation(id string, summary any) func(*sql.Tx) error {
 	return func(tx *sql.Tx) error {
 		res, err := s.execHook(tx,
-			`UPDATE sessions SET ended_at = datetime('now'), summary = ? WHERE id = ?`,
+			`UPDATE sessions SET ended_at = datetime('now'), summary = COALESCE(?, summary) WHERE id = ?`,
 			summary, id,
 		)
 		if err != nil {
