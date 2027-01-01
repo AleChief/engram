@@ -7845,6 +7845,37 @@ func TestEndSessionEdgeCases(t *testing.T) {
 	}
 }
 
+func TestRecentPromptsOfOneSecondAreNewestFirst(t *testing.T) {
+	s := newTestStore(t)
+
+	if err := s.CreateSession("s-burst", "engram", "/tmp/engram"); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	for _, content := range []string{"first", "second", "third"} {
+		if _, err := s.AddPrompt(AddPromptParams{SessionID: "s-burst", Content: content, Project: "engram"}); err != nil {
+			t.Fatalf("add prompt %q: %v", content, err)
+		}
+	}
+	// created_at has whole seconds, so a burst of prompts shares one value.
+	if _, err := s.db.Exec(`UPDATE user_prompts SET created_at = '2026-01-02 03:04:05'`); err != nil {
+		t.Fatalf("align timestamps: %v", err)
+	}
+
+	prompts, err := s.RecentPrompts("engram", 2)
+	if err != nil {
+		t.Fatalf("recent prompts: %v", err)
+	}
+	compaction, err := s.compactionPrompts(context.Background(), "s-burst", "engram", 2)
+	if err != nil {
+		t.Fatalf("compaction prompts: %v", err)
+	}
+	for name, got := range map[string][]Prompt{"recent": prompts, "compaction": compaction} {
+		if len(got) != 2 || got[0].Content != "third" || got[1].Content != "second" {
+			t.Errorf("%s prompts = %+v, want third, second", name, got)
+		}
+	}
+}
+
 func TestTimelineHandlesMissingSessionRecord(t *testing.T) {
 	s := newTestStore(t)
 

@@ -5456,7 +5456,7 @@ func (s *Store) recentPrompts(ctx context.Context, project string, limit int) ([
 		args = append(args, project)
 	}
 
-	query += " ORDER BY created_at DESC LIMIT ?"
+	query += " ORDER BY created_at DESC, id DESC LIMIT ?"
 	args = append(args, limit)
 
 	rows, err := s.queryContextSection(ctx, s.db, query, args...)
@@ -5485,7 +5485,7 @@ func (s *Store) compactionPrompts(ctx context.Context, sessionID, project string
 		SELECT id, ifnull(sync_id, '') as sync_id, session_id, content, ifnull(project, '') as project, created_at
 		FROM user_prompts
 		WHERE session_id = ? AND LOWER(ifnull(project, '')) = ?
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT ?`, sessionID, project, limit)
 	if err != nil {
 		return nil, err
