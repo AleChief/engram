@@ -1646,7 +1646,7 @@ If the supplied session ID has already ended, the request is rejected with the s
 
 ### mem_session_end
 
-Mark a session as completed with optional summary.
+Mark a session as completed with optional summary. An ID that was never registered is rejected with the structured error code `unknown_session`.
 
 ### mem_capture_passive
 
