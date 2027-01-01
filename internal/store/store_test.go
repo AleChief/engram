@@ -7845,6 +7845,43 @@ func TestEndSessionEdgeCases(t *testing.T) {
 	}
 }
 
+func TestEndSessionAgainWithoutSummaryKeepsStoredSummary(t *testing.T) {
+	s := newTestStore(t)
+
+	if err := s.CreateSession("s-again", "engram", "/tmp/engram"); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	summary := func() string {
+		t.Helper()
+		sess, err := s.GetSession("s-again")
+		if err != nil {
+			t.Fatalf("get session: %v", err)
+		}
+		if sess.EndedAt == nil {
+			t.Fatal("expected ended_at to be set")
+		}
+		if sess.Summary == nil {
+			return ""
+		}
+		return *sess.Summary
+	}
+
+	// A session that was ended with a summary is ended again without one, then
+	// with another one.
+	for _, step := range []struct{ summary, want string }{
+		{"Retries are in place", "Retries are in place"},
+		{"", "Retries are in place"},
+		{"Retries and receipts are in place", "Retries and receipts are in place"},
+	} {
+		if err := s.EndSession("s-again", step.summary); err != nil {
+			t.Fatalf("end session with summary %q: %v", step.summary, err)
+		}
+		if got := summary(); got != step.want {
+			t.Fatalf("summary after ending with %q = %q, want %q", step.summary, got, step.want)
+		}
+	}
+}
+
 func TestTimelineHandlesMissingSessionRecord(t *testing.T) {
 	s := newTestStore(t)
 
