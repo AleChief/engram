@@ -392,7 +392,7 @@ The Claude native PreToolUse gate verifies the local `/health` instance ID again
   - Success remains `201` with `{id, status:"created"}`. A continuation response also includes `resumed_from: <root id>` and returns the effective ID in `id`. Use that acknowledged ID for subsequent session-bound operations. MCP session registration does not opt into resume mode.
   - An invalid non-empty `ownership_mode` returns `400` and does not create a session.
   - Session IDs are opaque non-blank strings. The Pi adapter derives cross-project satellite IDs as `<runtimeID>@<project>` (registered `project_owned` with `resume: true`, `isolated: true`, and no directory). Capability preflight protects against old servers without a guessed version floor. Newly created satellites are never implicit directory-matched runtime candidates; Pi's explicit `cwd` only resolves the target project. This ensures an explicitly targeted write to another project never re-registers the runtime session under a second owner. These sessions replicate for enrolled projects, including later enrollment and missing-journal repair; lease renewal alone does not enqueue a new mutation. Incomplete shared sessions still wait for a directory. See [plugin/pi/README.md](plugin/pi/README.md#cross-project-saves).
-- `POST /sessions/{id}/end` — End session. Body: `{summary}`
+- `POST /sessions/{id}/end` — End session. Body: `{summary}`; without a summary the stored one is kept
 - `POST /runtime-sessions/resolve` — Read the existing live identity for a runtime root. Body: `{id, project, directory, ownership_mode?}`; default ownership is `shared`.
 - `POST /runtime-sessions/end` — Atomically resolve and end that live identity without registration. Same body, plus optional `summary` and `expected_effective_id`.
   - When health advertises `runtime_session_conditional_end`, clients can send the previously confirmed effective session ID as `expected_effective_id`. The supplied field must occur once and contain a nonblank string. If the current effective ID differs, the server returns `409` before writing. Omitting the field uses the default runtime-end behavior.
@@ -1646,7 +1646,7 @@ If the supplied session ID has already ended, the request is rejected with the s
 
 ### mem_session_end
 
-Mark a session as completed with optional summary.
+Mark a session as completed with optional summary. An ID that was never registered is rejected with the structured error code `unknown_session`.
 
 ### mem_capture_passive
 

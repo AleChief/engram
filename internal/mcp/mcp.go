@@ -2724,6 +2724,13 @@ func handleSessionEnd(s *store.Store, cfg MCPConfig, activity *SessionActivity) 
 		}
 		project, _ := store.NormalizeProject(detRes.Project)
 
+		// The store treats an unknown ID as a no-op. A caller that names a
+		// session must learn that nothing was ended.
+		if _, err := s.GetSession(id); errors.Is(err, sql.ErrNoRows) && strings.TrimSpace(id) != "" {
+			result := errorWithMeta("unknown_session", fmt.Sprintf("Session %q not found: nothing was ended", id), nil)
+			addErrorMetadata(result, map[string]any{"session_id": id})
+			return result, nil
+		}
 		if err := s.EndSession(id, summary); err != nil {
 			return mcp.NewToolResultError("Failed to end session: " + err.Error()), nil
 		}

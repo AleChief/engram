@@ -5204,6 +5204,34 @@ func TestSessionEndRejectsBlankIDsWithoutMutation(t *testing.T) {
 	}
 }
 
+func TestSessionEndRejectsUnknownSession(t *testing.T) {
+	s := newMCPTestStore(t)
+	if err := s.CreateSession("valid-session", "engram", "/tmp"); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	end := handleSessionEnd(s, MCPConfig{}, NewSessionActivity(10*time.Minute))
+	call := func(id string) *mcppkg.CallToolResult {
+		t.Helper()
+		res, err := end(context.Background(), mcppkg.CallToolRequest{Params: mcppkg.CallToolParams{Arguments: map[string]any{"id": id, "summary": "Done"}}})
+		if err != nil {
+			t.Fatalf("handler error: %v", err)
+		}
+		return res
+	}
+
+	res := call("valid-sesion")
+	if text := callResultText(t, res); !res.IsError || !strings.Contains(text, "unknown_session") || !strings.Contains(text, "valid-sesion") {
+		t.Fatalf("unknown session result = %+v %s", res, text)
+	}
+	session, err := s.GetSession("valid-session")
+	if err != nil || session.EndedAt != nil {
+		t.Fatalf("valid session changed: %+v, %v", session, err)
+	}
+	if res := call("valid-session"); res.IsError {
+		t.Fatalf("known session rejected: %s", callResultText(t, res))
+	}
+}
+
 func TestCapturePassiveRecordsToolCall(t *testing.T) {
 	s := newMCPTestStore(t)
 
